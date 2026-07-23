@@ -1,0 +1,20 @@
+# Official packages required by caelestia-kit patches
+# Clipboard/emoji/screenshots
+cliphist
+wl-clipboard
+grim
+slurp
+swappy
+hyprpicker
+noto-fonts-emoji
+python-pillow
+inotify-tools
+ydotool
+imagemagick
+libnotify
+
+# Animated wallpapers
+ffmpeg
+qt6-multimedia
+qt6-multimedia-ffmpeg
+cava

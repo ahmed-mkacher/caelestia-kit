@@ -1,0 +1,4 @@
+# AUR packages required by caelestia-kit
+caelestia-cli
+caelestia-shell
+quickshell-git

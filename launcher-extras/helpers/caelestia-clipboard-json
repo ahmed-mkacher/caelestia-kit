@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+import json, subprocess, os, re, sys
+
+CACHE = os.path.expanduser("~/.cache/cliphist/thumbnails")
+os.makedirs(CACHE, exist_ok=True)
+
+with open("/tmp/caelestia-debug.log", "a") as log:
+    log.write(f"clipboard-json called at {__import__('datetime').datetime.now()}\n")
+    try:
+        out = subprocess.check_output(["cliphist", "list"], stderr=log).decode().strip()
+        entries = []
+        for line in out.splitlines():
+            if "\t" not in line:
+                continue
+            iid, preview = line.split("\t", 1)
+            is_img = preview.startswith("[[ binary data ")
+            entry = {"id": iid, "preview": preview, "is_image": is_img, "thumb": None}
+            if is_img:
+                ext = "png"
+                m = re.search(r"png|jpe?g|bmp|webp", preview)
+                if m:
+                    ext = m.group()
+                    if ext == "jpeg":
+                        ext = "jpg"
+                tp = os.path.join(CACHE, f"{iid}.{ext}")
+                if not os.path.exists(tp):
+                    data = subprocess.check_output(["cliphist", "decode"], input=f"{iid}\t\n".encode(), stderr=log)
+                    with open(tp, "wb") as f:
+                        f.write(data)
+                if os.path.exists(tp):
+                    entry["thumb"] = tp
+            entries.append(entry)
+        result = json.dumps(entries)
+        log.write(f"  output {len(entries)} entries\n")
+        print(result)
+    except Exception as e:
+        log.write(f"  ERROR: {e}\n")
+        print("[]")

@@ -1,0 +1,190 @@
+{
+    "appearance": {
+        "transparency": {
+            "enabled": true
+        }
+    },
+    "background": {
+        "wallpaperEnabled": true
+    },
+    "bar": {
+        "persistent": false
+    },
+    "general": {
+        "apps": {
+            "playback": [
+                "/usr/bin/vlc",
+                "--started-from-file"
+            ]
+        }
+    },
+    "launcher": {
+        "actions": [
+            {
+                "command": [
+                    "autocomplete",
+                    "calc"
+                ],
+                "description": "Evaluate a math expression",
+                "icon": "function",
+                "name": "Calculator"
+            },
+            {
+                "command": [
+                    "autocomplete",
+                    "scheme"
+                ],
+                "description": "Pick a colour scheme",
+                "icon": "palette",
+                "name": "Scheme"
+            },
+            {
+                "command": [
+                    "autocomplete",
+                    "wallpaper"
+                ],
+                "description": "Browse and set wallpapers",
+                "icon": "wallpaper",
+                "name": "Wallpapers"
+            },
+            {
+                "command": [
+                    "autocomplete",
+                    "variant"
+                ],
+                "description": "Pick a material variant",
+                "icon": "style",
+                "name": "Variant"
+            },
+            {
+                "command": [
+                    "autocomplete",
+                    "clipboard"
+                ],
+                "description": "Browse clipboard history",
+                "icon": "content_paste",
+                "name": "Clipboard"
+            },
+            {
+                "command": [
+                    "autocomplete",
+                    "emoji"
+                ],
+                "description": "Browse emoji and symbols",
+                "icon": "insert_emoticon",
+                "name": "Emoji"
+            },
+            {
+                "command": [
+                    "autocomplete",
+                    "keybinds"
+                ],
+                "description": "View keyboard shortcuts",
+                "icon": "keyboard",
+                "name": "Keybinds"
+            },
+            {
+                "command": [
+                    "caelestia",
+                    "shell",
+                    "nexus",
+                    "open"
+                ],
+                "description": "Open caelestia settings",
+                "icon": "settings",
+                "name": "Settings"
+            },
+            {
+                "command": [
+                    "setMode",
+                    "dark"
+                ],
+                "description": "Switch to dark mode",
+                "icon": "dark_mode",
+                "name": "Dark"
+            },
+            {
+                "command": [
+                    "setMode",
+                    "light"
+                ],
+                "description": "Switch to light mode",
+                "icon": "light_mode",
+                "name": "Light"
+            },
+            {
+                "command": [
+                    "caelestia",
+                    "scheme",
+                    "set",
+                    "-r"
+                ],
+                "description": "Pick a random colour scheme",
+                "icon": "shuffle",
+                "name": "Random"
+            },
+            {
+                "command": [
+                    "loginctl",
+                    "lock-session"
+                ],
+                "description": "Lock the screen",
+                "icon": "lock",
+                "name": "Lock"
+            },
+            {
+                "command": [
+                    "sh",
+                    "-c",
+                    "loginctl terminate-session $XDG_SESSION_ID"
+                ],
+                "dangerous": true,
+                "description": "Log out of the session",
+                "icon": "logout",
+                "name": "Logout"
+            },
+            {
+                "command": [
+                    "systemctl",
+                    "reboot"
+                ],
+                "dangerous": true,
+                "description": "Reboot the computer",
+                "icon": "restart_alt",
+                "name": "Reboot"
+            },
+            {
+                "command": [
+                    "systemctl",
+                    "poweroff"
+                ],
+                "dangerous": true,
+                "description": "Power off the computer",
+                "icon": "power_settings_new",
+                "name": "Shutdown"
+            },
+            {
+                "command": [
+                    "systemctl",
+                    "suspend"
+                ],
+                "dangerous": true,
+                "description": "Suspend the computer",
+                "icon": "bedtime",
+                "name": "Sleep"
+            }
+        ],
+        "enableDangerousActions": true,
+        "useFuzzy": {
+            "actions": true,
+            "apps": true,
+            "wallpapers": false
+        }
+    },
+    "utilities": {
+        "toasts": {
+            "capsLockChanged": false,
+            "numLockChanged": false
+        }
+    }
+}

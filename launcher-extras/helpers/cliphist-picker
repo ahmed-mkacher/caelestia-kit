@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+
+MODE="${1:-pick}"
+
+THUMB_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/cliphist/thumbnails"
+mkdir -p "$THUMB_DIR"
+
+CLIPHIST_LIST=$(cliphist list)
+
+if [ -z "$CLIPHIST_LIST" ]; then
+    exit 1
+fi
+
+if [ "$MODE" = "delete" ]; then
+    ITEM_ID=$(echo "$CLIPHIST_LIST" | head -1 | grep -oP '^\d+')
+    if [ -n "$ITEM_ID" ]; then
+        printf "%s\t" "$ITEM_ID" | cliphist delete 2>/dev/null
+        find "$THUMB_DIR" -name "${ITEM_ID}.*" -delete 2>/dev/null
+    fi
+elif [ "$MODE" = "copy-last" ]; then
+    ITEM_ID=$(echo "$CLIPHIST_LIST" | head -1 | grep -oP '^\d+')
+    if [ -n "$ITEM_ID" ]; then
+        printf "%s\t" "$ITEM_ID" | cliphist decode | wl-copy 2>/dev/null
+    fi
+else
+    exit 1
+fi
+
+find "$THUMB_DIR" -type f 2>/dev/null | while IFS= read -r f; do
+    ITEM_ID=$(basename "${f%.*}")
+    if ! printf "%s\t" "$ITEM_ID" | cliphist list 2>/dev/null | grep -q "."; then
+        rm "$f" 2>/dev/null
+    fi
+done

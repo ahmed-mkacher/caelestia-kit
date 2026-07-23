@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+import json
+
+EMOJI_FILE = "/usr/lib/python3.14/site-packages/caelestia/data/emojis.txt"
+entries = []
+
+with open(EMOJI_FILE) as f:
+    for line in f:
+        line = line.strip()
+        if not line:
+            continue
+        if " " in line:
+            glyph, desc = line.split(" ", 1)
+        else:
+            glyph = line
+            desc = line
+        entries.append({"glyph": glyph, "desc": desc})
+
+print(json.dumps(entries))

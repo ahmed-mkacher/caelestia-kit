@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Caelestia Launcher Extras Patch
+# Applies clipboard history, emoji picker, wallpaper refresh fix,
+# settings fix, and quickshell symlinks on top of Caelestia + AW.
+
+set -euo pipefail
+
+GREEN="\033[1;32m"
+BLUE="\033[1;34m"
+CYAN="\033[1;36m"
+YELLOW="\033[1;33m"
+RED="\033[1;31m"
+RESET="\033[0m"
+BOLD="\033[1m"
+
+SHELL_DEST="/etc/xdg/quickshell/caelestia"
+CLI_DEST="/usr/lib/python3.14/site-packages/caelestia"
+USER_QUICKSHELL="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/caelestia"
+LOCAL_BIN="${HOME}/.local/bin"
+CAELESTIA_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia"
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+log()    { echo -e "${BLUE}[INFO]${RESET} $1"; }
+success() { echo -e "${GREEN}[OK]${RESET} $1"; }
+warn()   { echo -e "${YELLOW}[WARN]${RESET} $1"; }
+error()  { echo -e "${RED}[ERROR]${RESET} $1"; exit 1; }
+
+header() {
+    echo -e "${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+    echo -e "${BOLD}  Caelestia Launcher Extras — Clipboard + Emoji + Fixes${RESET}"
+    echo -e "${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+    echo
+}
+
+# ── 1. QML overlays ──
+install_qml() {
+    log "Installing QML overlays..."
+    local dests=(
+        "$SHELL_DEST/modules/launcher/items"
+        "$SHELL_DEST/modules/launcher/services"
+        "$SHELL_DEST/modules/launcher"
+        "$SHELL_DEST/services"
+    )
+    for d in "${dests[@]}"; do
+        sudo mkdir -p "$d"
+    done
+
+    sudo cp "$SCRIPT_DIR/qml/items/ClipboardItem.qml" "$SHELL_DEST/modules/launcher/items/"
+    sudo cp "$SCRIPT_DIR/qml/items/EmojiItem.qml"     "$SHELL_DEST/modules/launcher/items/"
+    sudo cp "$SCRIPT_DIR/qml/items/KeybindItem.qml" "$SHELL_DEST/modules/launcher/items/"
+    sudo cp "$SCRIPT_DIR/qml/services/Clipboard.qml"  "$SHELL_DEST/modules/launcher/services/"
+    sudo cp "$SCRIPT_DIR/qml/services/Emoji.qml"      "$SHELL_DEST/modules/launcher/services/"
+    sudo cp "$SCRIPT_DIR/qml/services/Keybinds.qml" "$SHELL_DEST/modules/launcher/services/"
+    sudo cp "$SCRIPT_DIR/qml/AppList.qml"             "$SHELL_DEST/modules/launcher/"
+    sudo cp "$SCRIPT_DIR/qml/Wallpapers.qml"          "$SHELL_DEST/services/"
+    success "QML files copied to $SHELL_DEST"
+}
+
+# ── 2. Helper scripts ──
+install_helpers() {
+    log "Installing helper scripts..."
+    mkdir -p "$LOCAL_BIN"
+    cp "$SCRIPT_DIR/helpers/"* "$LOCAL_BIN/"
+    chmod +x "$LOCAL_BIN"/caelestia-clipboard-* "$LOCAL_BIN"/caelestia-emoji-* "$LOCAL_BIN"/cliphist-* "$LOCAL_BIN"/caelestia-shortcuts-json
+    success "Helpers installed to $LOCAL_BIN"
+}
+
+# ── 3. Launcher config ──
+install_config() {
+    log "Installing launcher config..."
+    mkdir -p "$CAELESTIA_CONFIG"
+    cp "$SCRIPT_DIR/configs/shell.json" "$CAELESTIA_CONFIG/shell.json"
+    success "shell.json installed to $CAELESTIA_CONFIG"
+}
+
+# ── 4. Quickshell symlinks ──
+install_symlinks() {
+    log "Creating quickshell symlinks..."
+    mkdir -p "$USER_QUICKSHELL/modules/background"
+    mkdir -p "$USER_QUICKSHELL/modules/launcher/items"
+    mkdir -p "$USER_QUICKSHELL/modules/launcher/services"
+    mkdir -p "$USER_QUICKSHELL/modules/nexus/navpane"
+    mkdir -p "$USER_QUICKSHELL/components/controls"
+    mkdir -p "$USER_QUICKSHELL/services"
+
+    local symlinks=(
+        "modules/background/VideoWallpaper.qml"
+        "modules/launcher/WallpaperItem.qml"
+        "modules/launcher/items/ClipboardItem.qml"
+        "modules/launcher/items/EmojiItem.qml"
+        "modules/launcher/items/KeybindItem.qml"
+        "modules/launcher/services/Clipboard.qml"
+        "modules/launcher/services/Emoji.qml"
+        "modules/launcher/services/Keybinds.qml"
+        "modules/nexus/navpane/SearchBar.qml"
+        "components/controls/CustomSpinBox.qml"
+        "components/controls/M3TextField.qml"
+        "components/controls/Tooltip.qml"
+        "components/DashboardState.qml"
+        "components/DrawerVisibilities.qml"
+        "services/WallpaperPauser.qml"
+        "services/Visibilities.qml"
+    )
+
+    for rel in "${symlinks[@]}"; do
+        local target="$USER_QUICKSHELL/$rel"
+        if [ ! -e "$target" ]; then
+            ln -s "$SHELL_DEST/$rel" "$target"
+        fi
+    done
+    success "Quickshell symlinks created"
+}
+
+# ── 5. Cava compat ──
+install_cava_fix() {
+    if [ -f /usr/lib/libcava.so.1 ] && [ ! -e /usr/lib/libcava.so.0 ]; then
+        log "Creating cava compat symlink..."
+        sudo ln -s /usr/lib/libcava.so.1 /usr/lib/libcava.so.0
+        success "libcava.so.0 -> libcava.so.1"
+    else
+        success "cava symlink already present or not needed"
+    fi
+}
+
+# ── Main ──
+header
+install_qml
+install_helpers
+install_config
+install_symlinks
+install_cava_fix
+
+echo
+echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+echo -e "${BOLD}${GREEN}  Launcher extras patch applied successfully!${RESET}"
+echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+echo
+echo "  Restart Caelestia:  qs -c caelestia kill; sleep 1; caelestia shell -d"
+echo
