@@ -78,7 +78,7 @@ install_helpers() {
     log "Installing helper scripts..."
     mkdir -p "$LOCAL_BIN"
     cp "$SCRIPT_DIR/helpers/"* "$LOCAL_BIN/"
-    chmod +x "$LOCAL_BIN"/caelestia-clipboard-* "$LOCAL_BIN"/caelestia-emoji-* "$LOCAL_BIN"/cliphist-* "$LOCAL_BIN"/caelestia-shortcuts-json
+    chmod +x "$LOCAL_BIN"/caelestia-clipboard-* "$LOCAL_BIN"/caelestia-emoji-* "$LOCAL_BIN"/cliphist-* "$LOCAL_BIN"/caelestia-keybinds-json
     success "Helpers installed to $LOCAL_BIN"
 }
 

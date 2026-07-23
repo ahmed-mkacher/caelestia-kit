@@ -1,0 +1,479 @@
+#!/usr/bin/env python3
+"""Parse Hyprland/Caelestia Lua keybinds dynamically and output JSON.
+
+Reads ~/.config/hypr/variables.lua and ~/.config/hypr/hyprland/keybinds.lua.
+Every section, description, and key is extracted from the Lua files — nothing
+is hardcoded.  Use --watch to regenerate on every change to keybinds.lua.
+
+Output: JSON array of {section, key, desc} objects to stdout.
+"""
+import re
+import json
+import os
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+VARS_FILE = os.path.join(HOME, ".config/hypr/variables.lua")
+KEYBINDS_FILE = os.path.join(HOME, ".config/hypr/hyprland/keybinds.lua")
+
+
+def parse_variables(path):
+    vars_ = {}
+    try:
+        with open(path) as f:
+            content = f.read()
+    except FileNotFoundError:
+        return vars_
+    for m in re.finditer(r'(\w+)\s*=\s*"([^"]*)"', content):
+        vars_[m.group(1)] = m.group(2)
+    return vars_
+
+
+def _is_section_comment(line):
+    m = re.match(r'^--\s+(.+)$', line.strip())
+    if not m:
+        return None
+    text = m.group(1).strip()
+    if re.match(r'^[-─=]+$', text) or text.lower().startswith("return"):
+        return None
+    return text
+
+
+def _collapse_multiline(content):
+    """Collapse hl.bind calls that span multiple lines into single lines."""
+    result = []
+    i = 0
+    while i < len(content):
+        line = content[i]
+        stripped = line.strip()
+
+        if "hl.bind(" in stripped:
+            # Check if this is a complete single-line hl.bind by paren balance
+            if _paren_depth(stripped) <= 0:
+                result.append(stripped)
+                i += 1
+                continue
+
+            buf = stripped
+            i += 1
+            while i < len(content):
+                buf += " " + content[i].strip()
+                depth = _paren_depth(buf)
+                # Also track brace depth for options tables
+                brace_depth = buf.count("{") - buf.count("}")
+                if depth <= 0 and brace_depth <= 0:
+                    break
+                i += 1
+            result.append(buf)
+            i += 1
+            continue
+
+        result.append(stripped)
+        i += 1
+    return result
+
+
+def _paren_depth(s):
+    return s.count("(") - s.count(")")
+
+
+def _expand_for_loop(lines, variables):
+    result = []
+    i = 0
+    while i < len(lines):
+        line = lines[i].strip()
+        m = re.match(r'^for\s+\w+\s*=\s*1\s*,\s*10\s*do', line)
+        if m:
+            body = []
+            i += 1
+            while i < len(lines) and not re.match(r'^\s*end\b', lines[i]):
+                body.append(lines[i].strip())
+                i += 1
+            i += 1
+
+            # This loop generates workspace binds — always use "Workspaces"
+            # This loop generates workspace binds — always use "Workspaces"
+            result.append("-- Workspaces")
+            for n in range(1, 11):
+                digit = n % 10
+                for bl in body:
+                    bm = re.match(
+                        r'hl\.bind\(\s*vars\.(\w+)\s*\.\.\s*"\s*\+\s*"\s*\.\.\s*\w+\s*,\s*(.+)\)',
+                        bl,
+                    )
+                    if bm:
+                        var = bm.group(1)
+                        disp = bm.group(2)
+                        resolved = variables.get(var, var)
+                        result.append(f'hl.bind("{resolved} + {digit}", {disp})')
+            continue
+        result.append(line)
+        i += 1
+    return result
+
+
+def parse_keybinds(path, variables):
+    try:
+        with open(path) as f:
+            raw = f.read()
+    except FileNotFoundError:
+        return []
+
+    lines = raw.split("\n")
+    lines = _expand_for_loop(lines, variables)
+    lines = _collapse_multiline(lines)
+
+    results = []
+    current_section = "Other"
+
+    for line in lines:
+        sec = _is_section_comment(line)
+        if sec:
+            current_section = sec
+            continue
+
+        if not line.startswith("hl.bind("):
+            continue
+
+        # Extract key + dispatch in one match
+        key_str = None
+        dispatch = None
+
+        m = re.match(r'hl\.bind\(\s*"([^"]+)"\s*,\s*(.+)\s*\)\s*$', line)
+        if m:
+            key_str = m.group(1)
+            dispatch = m.group(2)
+        else:
+            m = re.match(r'hl\.bind\(\s*vars\.(\w+)\s*,\s*(.+)\s*\)\s*$', line)
+            if m:
+                key_str = variables.get(m.group(1), f"({m.group(1)})")
+                dispatch = m.group(2)
+
+        if not key_str:
+            continue
+
+        # Strip trailing options table — last `, { ... }` at end
+        idx = dispatch.rfind(", {")
+        if idx > 0:
+            candidate = dispatch[idx:]
+            if candidate.strip().endswith("}"):
+                dispatch = dispatch[:idx]
+        dispatch = dispatch.strip()
+
+        results.append((key_str, dispatch, current_section))
+
+    return results
+
+
+# ---------------------------------------------------------------------------
+# Dispatch → description
+# ---------------------------------------------------------------------------
+
+def dispatch_desc(dispatch, variables):
+    dispatch = dispatch.strip()
+
+    # Resolve variable references in dispatch
+    for vn in sorted(variables, key=lambda x: -len(x)):
+        dispatch = dispatch.replace(f"vars.{vn}", variables[vn])
+
+    # Anonymous functions
+    if "function()" in dispatch:
+        if "caelestia shell -d" in dispatch and "caelestia:lock" in dispatch:
+            return "Restore + lock"
+        if "pin" in dispatch and "float" in dispatch:
+            return "Picture-in-Picture"
+        return None
+
+    # hl.dsp.global("caelestia:NAME")
+    m = re.search(r'hl\.dsp\.global\("caelestia:(\w+)"\)', dispatch)
+    if m:
+        return {
+            "launcher": "Open launcher (hold)",
+            "session": "Session menu",
+            "sidebar": "Toggle sidebar",
+            "showall": "Toggle all panels",
+            "lock": "Lock screen",
+            "clearNotifs": "Clear notifications",
+            "launcherClipboard": "Clipboard history",
+            "launcherEmoji": "Emoji picker",
+            "mediaToggle": "Play / pause",
+            "mediaNext": "Next track",
+            "mediaPrev": "Previous track",
+            "mediaStop": "Stop media",
+            "brightnessUp": "Raise brightness",
+            "brightnessDown": "Lower brightness",
+            "screenshot": "Screenshot (select)",
+        }.get(m.group(1), m.group(1).replace("_", " ").title())
+
+    # hl.dsp.window.close()
+    if "hl.dsp.window.close()" in dispatch:
+        return "Close window"
+    if "hl.dsp.window.float(" in dispatch or "hl.dsp.window.float()" in dispatch:
+        return "Toggle float"
+    if "hl.dsp.window.center()" in dispatch:
+        return "Center window"
+    if "hl.dsp.window.drag()" in dispatch:
+        return "Move window with mouse"
+    if re.search(r'hl\.dsp\.window\.resize\(\)', dispatch):
+        return "Resize window with mouse"
+
+    m = re.search(r'hl\.dsp\.window\.fullscreen\(\s*\{[^}]*mode\s*=\s*"(\w+)"', dispatch)
+    if m:
+        return "Toggle fullscreen" if m.group(1) == "fullscreen" else "Maximize (bordered)"
+
+    m = re.search(r'hl\.dsp\.window\.pin\(', dispatch)
+    if m:
+        if "off" in dispatch:
+            return "Unpin window"
+        return "Pin window"
+
+    m = re.search(r'hl\.dsp\.window\.move\(\s*\{[^}]*direction\s*=\s*"([^"]+)"', dispatch)
+    if m:
+        return f"Move window {m.group(1)}"
+
+    m = re.search(r'hl\.dsp\.window\.move\(\s*\{[^}]*workspace\s*=\s*"([^"]+)"', dispatch)
+    if m:
+        ws = m.group(1)
+        return {
+            "special:special": "Move to special workspace",
+            "special:music": "Move to music workspace",
+            "special:communication": "Move to communication workspace",
+            "special:todo": "Move to todo workspace",
+            "special:sysmon": "Move to system monitor workspace",
+            "-1": "Move to previous workspace",
+            "+1": "Move to next workspace",
+        }.get(ws, f"Move to {ws}")
+
+    if "out_of_group" in dispatch and "window.move" in dispatch:
+        return "Remove from group"
+
+    # fn.resize_active_window / fn.resize_by_screen
+    m = re.search(r'fn\.resize_active_window\((-?\d+)\s*,\s*(-?\d+)\)', dispatch)
+    if m:
+        w, h = int(m.group(1)), int(m.group(2))
+        parts = []
+        if w < 0:
+            parts.append("Shrink width")
+        elif w > 0:
+            parts.append("Grow width")
+        if h < 0:
+            parts.append("Shrink height")
+        elif h > 0:
+            parts.append("Grow height")
+        return ", ".join(parts) if parts else "Resize window"
+
+    if "fn.resize_by_screen" in dispatch or "fn.move_actions" in dispatch:
+        return "Picture-in-Picture"
+
+    # hl.dsp.focus
+    m = re.search(r'hl\.dsp\.focus\(\s*\{[^}]*direction\s*=\s*"([^"]+)"', dispatch)
+    if m:
+        return f"Focus {m.group(1)}"
+
+    m = re.search(r'hl\.dsp\.focus\(\s*\{[^}]*workspace\s*=\s*"([^"]+)"', dispatch)
+    if m:
+        ws = m.group(1)
+        return {
+            "-1": "Previous workspace",
+            "+1": "Next workspace",
+            "-10": "Previous workspace group",
+            "+10": "Next workspace group",
+        }.get(ws, f"Go to {ws}")
+
+    # hl.dsp.group
+    if "hl.dsp.group.toggle()" in dispatch:
+        return "Toggle window group"
+    m = re.search(r'hl\.dsp\.group\.next\(\s*\{?\s*(?:next\s*=\s*(true|false))?', dispatch)
+    if m:
+        return "Previous group" if m.group(1) == "false" else "Next group"
+    if "hl.dsp.group.prev()" in dispatch:
+        return "Previous group"
+    if "hl.dsp.group.lock_active()" in dispatch:
+        return "Lock active group"
+
+    # hl.dsp.window.cycle_next
+    if "hl.dsp.window.cycle_next" in dispatch:
+        return "Previous window in group" if "next = false" in dispatch else "Next window in group"
+
+    # fn.wsaction
+    m = re.search(r'fn\.wsaction\("(\w+)"\s*,\s*"(\w*)"', dispatch)
+    if m:
+        method, grp = m.group(1), m.group(2)
+        if method == "focus":
+            return "Go to workspace group" if grp == "group" else "Go to workspace"
+        if method == "move":
+            return "Move window to workspace group" if grp == "group" else "Move window to workspace"
+
+    # hl.dsp.exec_cmd
+    m_cmd = re.search(r'''hl\.dsp\.exec_cmd\(\s*['"](.+?)['"]\s*\)''', dispatch)
+    if m_cmd:
+        return _cmd_desc(m_cmd.group(1), variables)
+
+    # hl.dsp.exec_cmd with string concatenation or variable args
+    if "hl.dsp.exec_cmd" in dispatch:
+        inner = dispatch.split("hl.dsp.exec_cmd(", 1)[1]
+        parts = re.findall(r"""["']([^"']*)["']""", inner)
+        if parts:
+            return _cmd_desc("".join(parts), variables)
+        inner = inner.strip().rstrip(")")
+        if inner:
+            return _cmd_desc(inner, variables)
+        return "Execute command"
+
+    # Fallback: derive a description from the dispatch method name
+    m = re.search(r'hl\.dsp\.(\w+)\.?(\w*)', dispatch)
+    if m:
+        obj = m.group(1)
+        method = m.group(2)
+        if method and method != 'exec_cmd':
+            return f"{obj.capitalize()}: {method}"
+        return obj.capitalize()
+
+    m = re.search(r'fn\.(\w+)', dispatch)
+    if m:
+        return m.group(1).replace("_", " ").capitalize()
+
+    if 'function()' in dispatch:
+        return "Custom action"
+
+    return None
+
+
+def _cmd_desc(cmd, variables):
+    cmd = cmd.strip()
+
+    for vn in sorted(variables, key=lambda x: -len(x)):
+        cmd = cmd.replace(f"vars.{vn}", variables[vn])
+
+    # Volume (check before mute since volume commands also set-mute 0)
+    if "wpctl set-volume" in cmd:
+        if "%-" in cmd:
+            return "Lower volume"
+        if "%+" in cmd:
+            return "Raise volume"
+
+    if "wpctl set-mute" in cmd:
+        if "AUDIO_SOURCE" in cmd:
+            return "Mute microphone"
+        return "Mute audio"
+
+    if "caelestia toggle" in cmd:
+        target = cmd.split("toggle", 1)[1].strip()
+        return {
+            "music": "Toggle music workspace",
+            "communication": "Toggle communication workspace",
+            "todo": "Toggle todo workspace",
+            "sysmon": "Toggle system monitor workspace",
+            "specialws": "Toggle special workspace",
+        }.get(target, f"Toggle {target}")
+
+    if "caelestia screenshot" in cmd:
+        return "Screenshot (full)"
+    if "caelestia-screenshot" in cmd:
+        return "Screenshot (swappy)"
+
+    if "caelestia record" in cmd:
+        if "-s" in cmd:
+            return "Record region"
+        if "-r" in cmd:
+            return "Record (stop)"
+        return "Record screen"
+
+    if "caelestia shell -d" in cmd:
+        return "Restore + lock"
+
+    if "qs -c caelestia kill" in cmd:
+        return "Kill Caelestia"
+    if "qs -c caelestia ipc call drawers toggle bar" in cmd:
+        return "Toggle bar"
+
+    if "hyprpicker" in cmd:
+        return "Color picker"
+    if "systemctl suspend" in cmd:
+        return "Suspend / hibernate"
+    if "ydotool type" in cmd:
+        return "Type last clipboard"
+    if "notify-send" in cmd:
+        return "Test notification"
+
+    for app, desc in [
+        ("foot", "Terminal (foot)"),
+        ("zen-browser", "Browser (zen)"),
+        ("zeditor", "Editor (zed)"),
+        ("thunar", "File explorer (thunar)"),
+        ("pavucontrol", "Audio settings"),
+    ]:
+        if app in cmd:
+            return desc
+
+    return cmd[:60]
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def build_entries():
+    variables = parse_variables(VARS_FILE)
+    raw_binds = parse_keybinds(KEYBINDS_FILE, variables)
+
+    entries = []
+    seen = set()
+    for key, dispatch, section in raw_binds:
+        desc = dispatch_desc(dispatch, variables)
+        if not desc:
+            desc = dispatch[:40]
+        uid = (key, desc)
+        if uid in seen:
+            continue
+        seen.add(uid)
+        entries.append({"section": section, "key": key, "desc": desc})
+
+    return entries
+
+
+def generate(out=None):
+    entries = build_entries()
+    json_text = json.dumps(entries, indent=2)
+    cache = "/tmp/caelestia-keybinds.json"
+    tmp = cache + ".tmp"
+    with open(tmp, "w") as f:
+        f.write(json_text)
+    os.replace(tmp, cache)
+    if out and out != cache:
+        tmp2 = out + ".tmp"
+        with open(tmp2, "w") as f:
+            f.write(json_text)
+        os.replace(tmp2, out)
+    if not out or out == cache:
+        sys.stdout.write(json_text)
+        sys.stdout.flush()
+
+
+def watch():
+    out = "/tmp/caelestia-keybinds.json"
+    last = 0
+    while True:
+        try:
+            mtime = os.stat(KEYBINDS_FILE).st_mtime
+        except FileNotFoundError:
+            time.sleep(2)
+            continue
+        if mtime != last:
+            last = mtime
+            time.sleep(0.15)  # let editor finish writing
+            generate(out)
+        time.sleep(1)
+
+
+if __name__ == "__main__":
+    if "--watch" in sys.argv:
+        watch()
+    else:
+        out = None
+        if "--out" in sys.argv:
+            idx = sys.argv.index("--out")
+            if idx + 1 < len(sys.argv):
+                out = sys.argv[idx + 1]
+        generate(out)

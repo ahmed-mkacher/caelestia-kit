@@ -45,14 +45,14 @@ Item {
             StyledText {
                 id: keyText
 
-                text: root.modelData?.key ?? ""
+                text: root.modelData ? root.modelData["key"] ?? "" : ""
                 font: Tokens.font.body.medium
             }
 
             StyledText {
                 id: descText
 
-                text: root.modelData?.desc ?? ""
+                text: root.modelData ? root.modelData["desc"] ?? "" : ""
                 font: Tokens.font.body.small
                 color: Colours.palette.m3outline
 

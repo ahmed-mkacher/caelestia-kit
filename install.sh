@@ -269,7 +269,7 @@ uninstall_launcher_extras() {
 	local helpers=(
 		caelestia-clipboard-copy caelestia-clipboard-json
 		caelestia-emoji-copy caelestia-emoji-json
-		caelestia-shortcuts-json cliphist-launcher-update cliphist-picker
+		caelestia-keybinds-json cliphist-launcher-update cliphist-picker
 	)
 	for h in "${helpers[@]}"; do
 		[ -f "$LOCAL_BIN/$h" ] && vrun rm -f "$LOCAL_BIN/$h"
