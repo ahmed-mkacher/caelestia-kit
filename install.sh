@@ -24,6 +24,7 @@ VERBOSE=false
 DO_LAUNCHER=false
 DO_AW=false
 DO_SLURP=false
+DO_UNINSTALL=false
 
 for arg in "$@"; do
 	case "$arg" in
@@ -32,6 +33,7 @@ for arg in "$@"; do
 		--launcher-extras) DO_LAUNCHER=true ;;
 		--aw) DO_AW=true ;;
 		--slurp) DO_SLURP=true ;;
+		--uninstall) DO_UNINSTALL=true ;;
 		-h|--help)
 			echo "Usage: ./install.sh [flags]"
 			echo
@@ -39,8 +41,13 @@ for arg in "$@"; do
 			echo "  --launcher-extras     Clipboard history, emoji picker, keybinds viewer"
 			echo "  --aw                  Animated wallpaper support"
 			echo "  --slurp               Patched slurp for screenshot workflow"
+			echo "  --uninstall           Remove patches and restore vanilla Caelestia"
 			echo "  --verbose, -v         Show commands as they run"
 			echo "  --help, -h            Show this help"
+			echo
+			echo "  Combine --uninstall with component flags to remove selectively:"
+			echo "    ./install.sh --uninstall --launcher-extras    remove those only"
+			echo "    ./install.sh --uninstall                      remove everything"
 			echo
 			echo "  Steps are tracked in .install-state — completed steps are skipped."
 			echo "  Delete .install-state to force a full re-run."
@@ -202,11 +209,162 @@ step_verify() {
 	$ok && success "All checks passed" || warn "Some binaries missing — try re-logging in"
 }
 
-# ── Main ──
-main() {
+# ── Uninstall ──
+SHELL_DEST="/etc/xdg/quickshell/caelestia"
+USER_QUICKSHELL="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/caelestia"
+LOCAL_BIN="${HOME}/.local/bin"
+CAELESTIA_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia"
+
+uninstall_launcher_extras() {
+	CURRENT_STEP="uninstall_launcher_extras"
+	header "Removing launcher extras"
+
+	log "Removing patched QML files..."
+	local qml_files=(
+		"$SHELL_DEST/modules/launcher/items/ClipboardItem.qml"
+		"$SHELL_DEST/modules/launcher/items/EmojiItem.qml"
+		"$SHELL_DEST/modules/launcher/items/KeybindItem.qml"
+		"$SHELL_DEST/modules/launcher/services/Clipboard.qml"
+		"$SHELL_DEST/modules/launcher/services/Emoji.qml"
+		"$SHELL_DEST/modules/launcher/services/Keybinds.qml"
+		"$SHELL_DEST/modules/launcher/AppList.qml"
+		"$SHELL_DEST/services/Wallpapers.qml"
+	)
+	for f in "${qml_files[@]}"; do
+		[ -f "$f" ] && vrun sudo rm -f "$f"
+	done
+
+	log "Removing quickshell symlinks..."
+	local symlinks=(
+		"modules/background/VideoWallpaper.qml"
+		"modules/launcher/WallpaperItem.qml"
+		"modules/launcher/items/ClipboardItem.qml"
+		"modules/launcher/items/EmojiItem.qml"
+		"modules/launcher/items/KeybindItem.qml"
+		"modules/launcher/services/Clipboard.qml"
+		"modules/launcher/services/Emoji.qml"
+		"modules/launcher/services/Keybinds.qml"
+		"modules/nexus/navpane/SearchBar.qml"
+		"components/controls/CustomSpinBox.qml"
+		"components/controls/M3TextField.qml"
+		"components/controls/Tooltip.qml"
+		"components/DashboardState.qml"
+		"components/DrawerVisibilities.qml"
+		"services/WallpaperPauser.qml"
+		"services/Visibilities.qml"
+	)
+	for rel in "${symlinks[@]}"; do
+		local target="$USER_QUICKSHELL/$rel"
+		[ -L "$target" ] && vrun rm -f "$target"
+		[ -f "$target" ] && vrun rm -f "$target"
+	done
+
+	# Remove any real files caelestia may have cached locally
+	for f in "$USER_QUICKSHELL/modules/launcher/AppList.qml" \
+	         "$USER_QUICKSHELL/services/Wallpapers.qml"; do
+		[ -f "$f" ] && vrun rm -f "$f"
+	done
+
+	log "Removing helper scripts..."
+	local helpers=(
+		caelestia-clipboard-copy caelestia-clipboard-json
+		caelestia-emoji-copy caelestia-emoji-json
+		caelestia-shortcuts-json cliphist-launcher-update cliphist-picker
+	)
+	for h in "${helpers[@]}"; do
+		[ -f "$LOCAL_BIN/$h" ] && vrun rm -f "$LOCAL_BIN/$h"
+	done
+
+	[ -f "$CAELESTIA_CONFIG/shell.json" ] && vrun rm -f "$CAELESTIA_CONFIG/shell.json"
+
+	success "Launcher extras removed"
+}
+
+uninstall_slurp() {
+	CURRENT_STEP="uninstall_slurp"
+	header "Restoring original slurp"
+
+	vrun sudo pacman -S --noconfirm slurp 2>/dev/null || log "slurp already at stock version"
+	[ -f "$LOCAL_BIN/caelestia-screenshot" ] && vrun rm -f "$LOCAL_BIN/caelestia-screenshot"
+
+	success "Original slurp restored"
+}
+
+uninstall_aw() {
+	# Handled by restore_caelestia_stock in uninstall_all
+	true
+}
+
+restore_caelestia_stock() {
+	log "Restoring original QML files from backup..."
+	local backup_dir="$KIT_DIR/.backups"
+	if [ -d "$backup_dir" ]; then
+		for f in "$backup_dir"/*; do
+			[ -f "$f" ] || continue
+			local name="$(basename "$f")"
+			local dest=""
+			case "$name" in
+				AppList.qml) dest="$SHELL_DEST/modules/launcher/AppList.qml" ;;
+				Wallpapers.qml) dest="$SHELL_DEST/services/Wallpapers.qml" ;;
+			esac
+			if [ -n "$dest" ]; then
+				vrun sudo cp "$f" "$dest"
+			fi
+		done
+		rm -rf "$backup_dir"
+		success "Original QML restored from backup"
+	else
+		log "No backups found, reinstalling caelestia shell..."
+		vrun paru -S --noconfirm --rebuild caelestia-shell quickshell-git
+		success "Caelestia shell reinstalled"
+	fi
+
+	# Restore symlinks for AppList.qml and Wallpapers.qml so QML can find them
+	# as sibling types when loaded via other ~/.config/quickshell/ symlinks
+	mkdir -p "$USER_QUICKSHELL/modules/launcher" "$USER_QUICKSHELL/services"
+	for pair in "modules/launcher/AppList.qml" "services/Wallpapers.qml"; do
+		[ -e "$USER_QUICKSHELL/$pair" ] || ln -s "$SHELL_DEST/$pair" "$USER_QUICKSHELL/$pair"
+	done
+}
+
+uninstall_all() {
 	echo
 	echo -e "${CYAN}╔══════════════════════════════════════════════════╗${RESET}"
-	echo -e "${CYAN}║${RESET}          ${BOLD}caelestia-kit installer${RESET}                    ${CYAN}║${RESET}"
+	echo -e "${CYAN}║${RESET}        ${BOLD}caelestia-kit uninstaller${RESET}                ${CYAN}║${RESET}"
+	echo -e "${CYAN}╚══════════════════════════════════════════════════╝${RESET}"
+	echo
+
+	$DO_LAUNCHER && uninstall_launcher_extras
+	$DO_SLURP && uninstall_slurp
+
+	if $DO_LAUNCHER || $DO_AW; then
+		restore_caelestia_stock
+	fi
+
+	[ -f "$STATE_FILE" ] && rm -f "$STATE_FILE" && success "Install state cleared"
+
+	if $DO_LAUNCHER || $DO_AW; then
+		log "Restarting Caelestia shell..."
+		qs -c caelestia kill 2>/dev/null || true
+		sleep 1
+		caelestia shell -d 2>/dev/null &
+		success "Shell restarted"
+	fi
+
+	echo
+	success "All selected patches removed. Caelestia is back to vanilla."
+}
+
+# ── Main ──
+main() {
+	if $DO_UNINSTALL; then
+		uninstall_all
+		exit 0
+	fi
+
+	echo
+	echo -e "${CYAN}╔══════════════════════════════════════════════════╗${RESET}"
+	echo -e "${CYAN}║${RESET}          ${BOLD}caelestia-kit installer${RESET}                  ${CYAN}║${RESET}"
 	echo -e "${CYAN}╚══════════════════════════════════════════════════╝${RESET}"
 	$VERBOSE && echo -e " ${CYAN}→${RESET} Verbose mode on" >&2
 	echo
@@ -277,7 +435,7 @@ main() {
 
 	echo
 	echo -e "${GREEN}╔══════════════════════════════════════════════════╗${RESET}"
-	echo -e "${GREEN}║${RESET}       ${BOLD}caelestia-kit installation complete!${RESET}         ${GREEN}║${RESET}"
+	echo -e "${GREEN}║${RESET}       ${BOLD}caelestia-kit installation complete!${RESET}       ${GREEN}║${RESET}"
 	echo -e "${GREEN}╚══════════════════════════════════════════════════╝${RESET}"
 	echo
 	echo "  Next steps:"

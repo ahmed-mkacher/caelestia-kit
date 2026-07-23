@@ -20,6 +20,7 @@ LOCAL_BIN="${HOME}/.local/bin"
 CAELESTIA_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+KIT_DIR="$(dirname "$SCRIPT_DIR")"
 
 log()    { echo -e "${BLUE}[INFO]${RESET} $1"; }
 success() { echo -e "${GREEN}[OK]${RESET} $1"; }
@@ -44,6 +45,21 @@ install_qml() {
     )
     for d in "${dests[@]}"; do
         sudo mkdir -p "$d"
+    done
+
+    local backup_dir="$KIT_DIR/.backups"
+    mkdir -p "$backup_dir"
+
+    # Back up originals before overwriting
+    for f in AppList.qml Wallpapers.qml; do
+        local src=""
+        case "$f" in
+            AppList.qml) src="$SHELL_DEST/modules/launcher/$f" ;;
+            Wallpapers.qml) src="$SHELL_DEST/services/$f" ;;
+        esac
+        if [ -f "$src" ] && [ ! -f "$backup_dir/$f" ]; then
+            sudo cp "$src" "$backup_dir/$f"
+        fi
     done
 
     sudo cp "$SCRIPT_DIR/qml/items/ClipboardItem.qml" "$SHELL_DEST/modules/launcher/items/"

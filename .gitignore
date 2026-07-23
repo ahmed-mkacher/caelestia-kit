@@ -1,4 +1,5 @@
 .install-state
 caelestia-aw/
+.backups/
 .DS_Store
 *.tmp

@@ -65,6 +65,14 @@ A modified `slurp` (Wayland region selector) with three improvements for screens
 
 The script is idempotent — safe to re-run after system updates. Completed steps are tracked in `.install-state`.
 
+### Uninstall
+
+```bash
+./install.sh --uninstall                      # remove everything, back to vanilla
+./install.sh --uninstall --launcher-extras    # remove those only
+./install.sh --uninstall --slurp             # restore stock slurp
+```
+
 ---
 
 ## Dependencies
