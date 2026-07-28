@@ -148,6 +148,38 @@ install_cava_fix() {
     fi
 }
 
+# ── 6. Keybind patching ──
+install_keybinds() {
+    local kb_file="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland/keybinds.lua"
+    if [ ! -f "$kb_file" ]; then
+        warn "keybinds.lua not found — skipping clipboard keybind patch"
+        return
+    fi
+
+    log "Patching clipboard keybind..."
+
+    if grep -q 'launcherClipboard' "$kb_file" 2>/dev/null; then
+        success "Clipboard keybind already uses launcher"
+        return
+    fi
+
+    local clipboard_bind='hl.bind("SUPER + V", hl.dsp.global("caelestia:launcherClipboard"))'
+
+    if grep -qiE 'fuzzel.*clip' "$kb_file"; then
+        sed -i.bak '/fuzzel.*[Cc][Ll][Ii][Pp]/s/^/-- [caelestia-kit] /' "$kb_file"
+        rm -f "${kb_file}.bak"
+        echo "" >> "$kb_file"
+        echo "-- Clipboard history (launcher)" >> "$kb_file"
+        echo "$clipboard_bind" >> "$kb_file"
+        success "Disabled fuzzel clipboard, added launcher keybind"
+    else
+        echo "" >> "$kb_file"
+        echo "-- Clipboard history (launcher)" >> "$kb_file"
+        echo "$clipboard_bind" >> "$kb_file"
+        success "Added clipboard launcher keybind"
+    fi
+}
+
 # ── Main ──
 header
 install_qml
@@ -155,6 +187,7 @@ install_helpers
 install_config
 install_symlinks
 install_cava_fix
+install_keybinds
 
 echo
 echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
