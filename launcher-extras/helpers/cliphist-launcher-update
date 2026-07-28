@@ -2,7 +2,7 @@
 # Write in-place (same inode) so FileView watchChanges keeps working.
 out="/tmp/cliphist-launcher.json"
 tmp="${out}.tmp.$$"
-if /home/ahmed/.local/bin/caelestia-clipboard-json >"$tmp" 2>/dev/null; then
+if "$HOME/.local/bin/caelestia-clipboard-json" >"$tmp" 2>/dev/null; then
     # Prefer truncate-in-place when the target exists so inotify watches stay valid.
     if [ -f "$out" ]; then
         cat "$tmp" >"$out"

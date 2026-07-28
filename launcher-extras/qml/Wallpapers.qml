@@ -16,6 +16,7 @@ Searcher {
     readonly property string fallback: Quickshell.shellPath("assets/wallpaper.webp")
 
     property bool showPreview: false
+    property string launcherSearchAction: ""
     readonly property string current: showPreview ? previewPath : actualCurrent
     property string previewPath
     property string actualCurrent
@@ -97,7 +98,20 @@ Searcher {
             Colours.showPreview = false;
     }
 
-    list: wallpaperMode === "animated" ? animatedWallpapers.entries : staticWallpapers.entries
+    readonly property string animDir: Paths.wallsdir + "/Animated"
+
+    readonly property var filteredStaticEntries: {
+        const entries = staticWallpapers.entries
+        const result = []
+        for (let i = 0; i < entries.length; i++) {
+            const pd = entries[i].parentDir
+            if (pd !== animDir && !pd.startsWith(animDir + "/"))
+                result.push(entries[i])
+        }
+        return result
+    }
+
+    list: wallpaperMode === "animated" ? animatedWallpapers.entries : filteredStaticEntries
     key: "relativePath"
     useFuzzy: GlobalConfig.launcher.useFuzzy.wallpapers
     extraOpts: useFuzzy ? ({}) : ({

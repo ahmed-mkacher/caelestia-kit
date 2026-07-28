@@ -50,19 +50,16 @@ StyledListView {
         }
     }
 
+    property int clipboardRefresh: 0
+
     model: ScriptModel {
-        // Read Clipboard.revision in this binding so results refresh after reload.
-        // objectProp makes new clip rows replace cleanly instead of reusing stale rows.
-        objectProp: root.stateForText(root.displayText) === "clipboard" ? "key" : ""
+        objectProp: root.stateForText(root.displayText) === "clipboard" ? "cb_" + root.clipboardRefresh + "_" + Clipboard.revision : ""
         values: {
             const text = root.displayText
-            if (root.stateForText(text) === "clipboard") {
-                const _rev = Clipboard.revision
+            if (root.stateForText(text) === "clipboard")
                 return Clipboard.query(text)
-            }
             return root.resultsForText(text)
         }
-        onValuesChanged: root.currentIndex = 0
     }
 
     spacing: Tokens.spacing.small

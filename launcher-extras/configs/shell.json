@@ -181,6 +181,9 @@
             "wallpapers": false
         }
     },
+    "services": {
+        "smartScheme": true
+    },
     "utilities": {
         "toasts": {
             "capsLockChanged": false,

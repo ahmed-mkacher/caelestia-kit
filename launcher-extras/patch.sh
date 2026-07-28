@@ -14,7 +14,6 @@ RESET="\033[0m"
 BOLD="\033[1m"
 
 SHELL_DEST="/etc/xdg/quickshell/caelestia"
-CLI_DEST="/usr/lib/python3.14/site-packages/caelestia"
 USER_QUICKSHELL="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/caelestia"
 LOCAL_BIN="${HOME}/.local/bin"
 CAELESTIA_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia"
@@ -41,7 +40,9 @@ install_qml() {
         "$SHELL_DEST/modules/launcher/items"
         "$SHELL_DEST/modules/launcher/services"
         "$SHELL_DEST/modules/launcher"
+        "$SHELL_DEST/modules"
         "$SHELL_DEST/services"
+        "$SHELL_DEST/modules/background"
     )
     for d in "${dests[@]}"; do
         sudo mkdir -p "$d"
@@ -69,7 +70,10 @@ install_qml() {
     sudo cp "$SCRIPT_DIR/qml/services/Emoji.qml"      "$SHELL_DEST/modules/launcher/services/"
     sudo cp "$SCRIPT_DIR/qml/services/Keybinds.qml" "$SHELL_DEST/modules/launcher/services/"
     sudo cp "$SCRIPT_DIR/qml/AppList.qml"             "$SHELL_DEST/modules/launcher/"
+    sudo cp "$SCRIPT_DIR/qml/Shortcuts.qml"          "$SHELL_DEST/modules/"
+    sudo cp "$SCRIPT_DIR/qml/Content.qml"            "$SHELL_DEST/modules/launcher/"
     sudo cp "$SCRIPT_DIR/qml/Wallpapers.qml"          "$SHELL_DEST/services/"
+    sudo cp "$SCRIPT_DIR/qml/background/Wallpaper.qml" "$SHELL_DEST/modules/background/"
     success "QML files copied to $SHELL_DEST"
 }
 
@@ -96,12 +100,15 @@ install_symlinks() {
     mkdir -p "$USER_QUICKSHELL/modules/background"
     mkdir -p "$USER_QUICKSHELL/modules/launcher/items"
     mkdir -p "$USER_QUICKSHELL/modules/launcher/services"
+    mkdir -p "$USER_QUICKSHELL/modules/launcher"
+    mkdir -p "$USER_QUICKSHELL/modules"
     mkdir -p "$USER_QUICKSHELL/modules/nexus/navpane"
     mkdir -p "$USER_QUICKSHELL/components/controls"
     mkdir -p "$USER_QUICKSHELL/services"
 
     local symlinks=(
         "modules/background/VideoWallpaper.qml"
+        "modules/background/Wallpaper.qml"
         "modules/launcher/WallpaperItem.qml"
         "modules/launcher/items/ClipboardItem.qml"
         "modules/launcher/items/EmojiItem.qml"
@@ -109,6 +116,8 @@ install_symlinks() {
         "modules/launcher/services/Clipboard.qml"
         "modules/launcher/services/Emoji.qml"
         "modules/launcher/services/Keybinds.qml"
+        "modules/launcher/Content.qml"
+        "modules/Shortcuts.qml"
         "modules/nexus/navpane/SearchBar.qml"
         "components/controls/CustomSpinBox.qml"
         "components/controls/M3TextField.qml"

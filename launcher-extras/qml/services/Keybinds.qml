@@ -46,7 +46,7 @@ Searcher {
 
     Process {
         id: proc
-        command: ["/home/ahmed/.local/bin/caelestia-keybinds-json", "--out", "/tmp/caelestia-keybinds.json", String(root.generation)]
+        command: [`${Paths.home}/.local/bin/caelestia-keybinds-json`, "--out", "/tmp/caelestia-keybinds.json", String(root.generation)]
     }
 
     Timer {
@@ -76,6 +76,8 @@ Searcher {
     FileView {
         id: fileView
         path: "/tmp/caelestia-keybinds.json"
+        preload: true
+        blockLoading: true
 
         Component.onCompleted: {
             root.reload()
@@ -85,7 +87,7 @@ Searcher {
 
     FileView {
         id: keybindsWatch
-        path: "/home/ahmed/.config/hypr/hyprland/keybinds.lua"
+        path: `${Paths.home}/.config/hypr/hyprland/keybinds.lua`
         watchChanges: true
 
         onFileChanged: regenerateTimer.restart()
@@ -93,7 +95,7 @@ Searcher {
 
     FileView {
         id: varsWatch
-        path: "/home/ahmed/.config/hypr/variables.lua"
+        path: `${Paths.home}/.config/hypr/variables.lua`
         watchChanges: true
 
         onFileChanged: regenerateTimer.restart()
@@ -106,5 +108,7 @@ Searcher {
         readonly property string section: modelData.section ?? ""
         readonly property string name: key
         readonly property string icon: "keyboard"
+
+        function onClicked(list: AppList): void {}
     }
 }

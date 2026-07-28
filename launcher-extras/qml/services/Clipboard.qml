@@ -10,6 +10,9 @@ import qs.utils
 Searcher {
     id: root
 
+    property int revision: 0
+    property int gen: 0
+
     function transformSearch(search: string): string {
         return search.slice(`${GlobalConfig.launcher.actionPrefix}clipboard `.length)
     }
@@ -19,16 +22,9 @@ Searcher {
     }
 
     function reload(): void {
-        fileView.path = ""
-        fileView.path = "/tmp/cliphist-launcher.json"
-        root.loadText(fileView.text())
-    }
-
-    function loadText(text: string): void {
-        try {
-            const data = JSON.parse(text)
-            entries.model = data
-        } catch(e) {}
+        if (proc.running) return
+        root.gen++
+        proc.running = true
     }
 
     list: entries.instances
@@ -42,13 +38,27 @@ Searcher {
         ClipEntry {}
     }
 
-    FileView {
-        id: fileView
-        path: "/tmp/cliphist-launcher.json"
-        preload: true
-        blockLoading: true
+    Process {
+        id: proc
+        command: [`${Paths.home}/.local/bin/caelestia-clipboard-json`, String(root.gen)]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const data = JSON.parse(text)
+                    entries.model = []
+                    entries.model = data
+                    root.revision++
+                } catch(e) {}
+            }
+        }
+    }
 
-        Component.onCompleted: root.loadText(fileView.text())
+    Timer {
+        id: pollTimer
+        interval: 2000
+        repeat: true
+        running: true
+        onTriggered: root.reload()
     }
 
     component ClipEntry: QtObject {
@@ -62,7 +72,7 @@ Searcher {
 
         function onClicked(list: AppList): void {
             list.screenState.launcher = false
-            Quickshell.execDetached(["/home/ahmed/.local/bin/caelestia-clipboard-copy", id])
+            Quickshell.execDetached([`${Paths.home}/.local/bin/caelestia-clipboard-copy`, id])
         }
     }
 }

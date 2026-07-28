@@ -32,7 +32,7 @@ Searcher {
     Process {
         id: getData
         running: true
-        command: ["/home/ahmed/.local/bin/caelestia-emoji-json"]
+        command: [`${Paths.home}/.local/bin/caelestia-emoji-json`]
         stdout: StdioCollector {
             onStreamFinished: {
                 const data = JSON.parse(text)
@@ -50,7 +50,7 @@ Searcher {
 
         function onClicked(list: AppList): void {
             list.screenState.launcher = false
-            Quickshell.execDetached(["/home/ahmed/.local/bin/caelestia-emoji-copy", glyph])
+            Quickshell.execDetached([`${Paths.home}/.local/bin/caelestia-emoji-copy`, glyph])
         }
     }
 }
