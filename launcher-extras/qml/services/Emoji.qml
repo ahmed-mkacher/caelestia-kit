@@ -35,8 +35,10 @@ Searcher {
         command: [`${Paths.home}/.local/bin/caelestia-emoji-json`]
         stdout: StdioCollector {
             onStreamFinished: {
-                const data = JSON.parse(text)
-                glyphs.model = data
+                try {
+                    const data = JSON.parse(text)
+                    glyphs.model = data
+                } catch(e) {}
             }
         }
     }

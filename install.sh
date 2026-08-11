@@ -277,6 +277,22 @@ uninstall_launcher_extras() {
 
 	[ -f "$CAELESTIA_CONFIG/shell.json" ] && vrun rm -f "$CAELESTIA_CONFIG/shell.json"
 
+	log "Restoring keybinds.lua..."
+	local kb_file="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland/keybinds.lua"
+	if [ -f "$kb_file" ]; then
+		# Remove the appended launcher clipboard keybind
+		vrun sed -i.bak '/^-- Clipboard history (launcher)$/,/^$/d' "$kb_file"
+		rm -f "${kb_file}.bak"
+		# Uncomment any keybinds the patch disabled (loop in case of repeated runs)
+		while grep -q -- '-- \[caelestia-kit\] ' "$kb_file" 2>/dev/null; do
+			vrun sed -i.bak 's/^-- \[caelestia-kit\] //' "$kb_file"
+			rm -f "${kb_file}.bak"
+		done
+		success "keybinds.lua restored"
+	else
+		log "keybinds.lua not found — skipping"
+	fi
+
 	success "Launcher extras removed"
 }
 
@@ -291,8 +307,16 @@ uninstall_slurp() {
 }
 
 uninstall_aw() {
-	# Handled by restore_caelestia_stock in uninstall_all
-	true
+	# Restore vanilla shell/CLI that caelestia-aw's patch replaced
+	local aw_dir="$KIT_DIR/caelestia-aw"
+	if [ -f "$aw_dir/uninstall.sh" ]; then
+		CURRENT_STEP="uninstall_aw"
+		header "Removing animated wallpaper patch"
+		# Feed defaults: keep thumbnail cache
+		printf 'y\nn\n' | vrun bash "$aw_dir/uninstall.sh" || true
+	else
+		warn "caelestia-aw clone not found — will restore via package reinstall"
+	fi
 }
 
 restore_caelestia_stock() {
@@ -315,7 +339,7 @@ restore_caelestia_stock() {
 		success "Original QML restored from backup"
 	else
 		log "No backups found, reinstalling caelestia shell..."
-		vrun paru -S --noconfirm --rebuild caelestia-shell quickshell-git
+		vrun paru -S --noconfirm --rebuild caelestia-shell caelestia-cli quickshell-git
 		success "Caelestia shell reinstalled"
 	fi
 
@@ -336,6 +360,7 @@ uninstall_all() {
 
 	$DO_LAUNCHER && uninstall_launcher_extras
 	$DO_SLURP && uninstall_slurp
+	$DO_AW && uninstall_aw
 
 	if $DO_LAUNCHER || $DO_AW; then
 		restore_caelestia_stock

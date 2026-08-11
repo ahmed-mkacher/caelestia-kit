@@ -163,20 +163,44 @@ install_keybinds() {
         return
     fi
 
-    local clipboard_bind='hl.bind("SUPER + V", hl.dsp.global("caelestia:launcherClipboard"))'
+    # Detect the modifier key, preferring the one used by the launcher keybind
+    # (present in every caelestia config), then the most common modifier in the
+    # file, with SUPER as final fallback.
+    local mod=""
+    local launcher_line
+    launcher_line="$(grep -E 'caelestia:launcher\b' "$kb_file" | head -1)"
+    if [ -n "$launcher_line" ]; then
+        mod="$(printf '%s' "$launcher_line" | grep -oE '"[A-Za-z]+[[:space:]]*\+' | head -1 | tr -d '"+[:space:]' | tr '[:lower:]' '[:upper:]')"
+    fi
+    if [ -z "$mod" ]; then
+        # Fallback: the most common modifier across quoted combos
+        mod="$(grep -oE '"[A-Za-z]+[[:space:]]*\+' "$kb_file" | tr -d '"+[:space:]' | tr '[:lower:]' '[:upper:]' | sort | uniq -c | sort -rn | head -1 | awk '{print $2}')"
+    fi
+    mod="${mod:-SUPER}"
 
-    if grep -qiE 'fuzzel.*clip' "$kb_file"; then
-        sed -i.bak '/fuzzel.*[Cc][Ll][Ii][Pp]/s/^/-- [caelestia-kit] /' "$kb_file"
-        rm -f "${kb_file}.bak"
-        echo "" >> "$kb_file"
-        echo "-- Clipboard history (launcher)" >> "$kb_file"
-        echo "$clipboard_bind" >> "$kb_file"
-        success "Disabled fuzzel clipboard, added launcher keybind"
+    local combo="${mod} + V"
+    local clipboard_bind="hl.bind(\"${combo}\", hl.dsp.global(\"caelestia:launcherClipboard\"))"
+
+    # Disable existing clipboard-history binds (fuzzel, cliphist, ...) that use
+    # the same combo so they don't conflict with the new keybind.
+    sed -i.bak -E "/\"${mod}[[:space:]]*\+[[:space:]]*V\"/{/(fuzzel|cliphist|clipmenu|clipman|copyq|parcellite|wl-clipboard|clipboard-history)/s/^/-- [caelestia-kit] /}" "$kb_file"
+    local had_clipboard_bind=false
+    grep -q -- '-- \[caelestia-kit\]' "$kb_file" 2>/dev/null && had_clipboard_bind=true
+    rm -f "${kb_file}.bak"
+
+    # Warn if the combo is still taken by something unrelated.
+    if grep -qiE '^[[:space:]]*[^-].*'${mod}'[[:space:]]*\+[[:space:]]*V' "$kb_file" 2>/dev/null; then
+        warn "${combo} is already bound to another action — the launcher keybind may not trigger"
+    fi
+
+    echo "" >> "$kb_file"
+    echo "-- Clipboard history (launcher)" >> "$kb_file"
+    echo "$clipboard_bind" >> "$kb_file"
+
+    if $had_clipboard_bind; then
+        success "Disabled previous clipboard keybind, added ${combo} → launcher clipboard"
     else
-        echo "" >> "$kb_file"
-        echo "-- Clipboard history (launcher)" >> "$kb_file"
-        echo "$clipboard_bind" >> "$kb_file"
-        success "Added clipboard launcher keybind"
+        success "Added ${combo} → launcher clipboard keybind"
     fi
 }
 

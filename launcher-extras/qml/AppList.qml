@@ -310,6 +310,8 @@ StyledListView {
     Connections {
         function onTextChanged() {
             root.syncDisplayText()
+            // Typing a new query should always start from the top result.
+            root.currentIndex = 0
         }
         target: root.search
     }
@@ -318,6 +320,9 @@ StyledListView {
         function onLauncherChanged() {
             root.syncDisplayText()
             root.maybeReloadClipboard()
+            // The list keeps its index across sessions; start from the top
+            // each time the launcher is opened.
+            root.currentIndex = 0
         }
         target: root.screenState
     }

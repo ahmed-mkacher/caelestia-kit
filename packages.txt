@@ -13,6 +13,12 @@ ydotool
 imagemagick
 libnotify
 
+# Patched slurp build (meson/ninja toolchain)
+meson
+ninja
+wayland-protocols
+libxkbcommon
+
 # Animated wallpapers
 ffmpeg
 qt6-multimedia

@@ -3,8 +3,9 @@ DIR="$HOME/Pictures/Screenshots"
 mkdir -p "$DIR"
 FILE="$DIR/$(date +%Y%m%d_%H%M%S).png"
 TMP="$(mktemp /tmp/screenshot-freeze-XXXXXX.png)"
+SLURP_ERR="$(mktemp /tmp/slurp-err-XXXXXX)"
 
-grim "$TMP" || { rm -f "$TMP"; exit 1; }
+grim "$TMP" || { rm -f "$TMP" "$SLURP_ERR"; exit 1; }
 
 # Freeze the live view
 hyprpicker -r -z -q &
@@ -14,23 +15,23 @@ sleep 0.15
 cleanup() {
 	kill "$HPID" 2>/dev/null
 	wait "$HPID" 2>/dev/null
-	rm -f "$TMP"
+	rm -f "$TMP" "$SLURP_ERR"
 }
 trap cleanup EXIT INT TERM
 
 # Run slurp: capture geometry to stdout, Escape/Esc messages to stderr
-REGION="$(slurp 2>/tmp/slurp-err)"
+REGION="$(slurp 2>"$SLURP_ERR")"
 
 kill "$HPID" 2>/dev/null
 wait "$HPID" 2>/dev/null
 trap - EXIT INT TERM
 
 # Check if Escape was pressed (requires patched slurp)
-if grep -q "ESC pressed" /tmp/slurp-err 2>/dev/null; then
-	rm -f /tmp/slurp-err
+if grep -q "ESC pressed" "$SLURP_ERR" 2>/dev/null; then
+	rm -f "$TMP" "$SLURP_ERR"
 	exit 0
 fi
-rm -f /tmp/slurp-err
+rm -f "$SLURP_ERR"
 
 RW=0
 RH=0

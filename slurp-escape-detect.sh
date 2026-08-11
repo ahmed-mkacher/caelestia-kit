@@ -1,6 +1,14 @@
 #!/bin/sh
 set -e
 
+for tool in curl python3 meson ninja; do
+	if ! command -v "$tool" >/dev/null 2>&1; then
+		echo "==> Missing build dependency: $tool" >&2
+		echo "    Install it with: sudo pacman -S $tool" >&2
+		exit 1
+	fi
+done
+
 WORKDIR=$(mktemp -d)
 trap 'rm -rf "$WORKDIR"' EXIT
 

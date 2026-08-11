@@ -9,6 +9,8 @@ git clone https://github.com/ahmed-mkacher/caelestia-kit.git ~/caelestia-kit
 cd ~/caelestia-kit && ./install.sh
 ```
 
+> **Important:** This kit is meant to be installed on a **fresh Caelestia dots setup** — run it right after applying your dots, before customizing further. It replaces stock QML files and directly patches `~/.config/hypr/hyprland/keybinds.lua`. Installing it on a heavily modified or older setup is not supported; if things misbehave there, you're on your own during debugging (reinstall the shell with `paru -S caelestia-shell caelestia-cli quickshell-git` to get back to stock).
+
 ---
 
 ## What's included

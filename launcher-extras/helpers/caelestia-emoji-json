@@ -1,10 +1,46 @@
 #!/usr/bin/env python3
+import glob
 import json
+import os
+import sys
 
-EMOJI_FILE = "/usr/lib/python3.14/site-packages/caelestia/data/emojis.txt"
+
+def find_emoji_file():
+    candidates = []
+
+    # Prefer the data shipped with the installed caelestia package, regardless
+    # of Python version or site-packages location.
+    try:
+        import caelestia
+
+        pkg_dir = os.path.dirname(os.path.abspath(caelestia.__file__))
+        candidates.append(os.path.join(pkg_dir, "data", "emojis.txt"))
+    except ImportError:
+        pass
+
+    for pattern in (
+        "/usr/lib/python*/site-packages/caelestia/data/emojis.txt",
+        "/usr/local/lib/python*/site-packages/caelestia/data/emojis.txt",
+        os.path.expanduser("~/.local/lib/python*/site-packages/caelestia/data/emojis.txt"),
+        "/usr/lib/caelestia/data/emojis.txt",
+        "/usr/share/caelestia/data/emojis.txt",
+    ):
+        candidates.extend(glob.glob(pattern))
+
+    for path in candidates:
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+emoji_file = find_emoji_file()
+if emoji_file is None:
+    print("[]")
+    sys.exit(1)
+
 entries = []
 
-with open(EMOJI_FILE) as f:
+with open(emoji_file, encoding="utf-8") as f:
     for line in f:
         line = line.strip()
         if not line:

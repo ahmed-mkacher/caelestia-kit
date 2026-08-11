@@ -1,2 +1,2 @@
 #!/bin/sh
-printf "$1\t" | cliphist decode | wl-copy
+printf '%s\t' "$1" | cliphist decode | wl-copy

@@ -1,5 +1,6 @@
 .install-state
 caelestia-aw/
 .backups/
+.sentry-native/
 .DS_Store
 *.tmp
