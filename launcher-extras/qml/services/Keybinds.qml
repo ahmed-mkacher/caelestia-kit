@@ -10,6 +10,9 @@ import qs.utils
 Searcher {
     id: root
 
+    property int generation: 0
+    property string _lastData: ""
+
     function transformSearch(search: string): string {
         return search.slice(`${GlobalConfig.launcher.actionPrefix}keybinds `.length)
     }
@@ -19,16 +22,9 @@ Searcher {
     }
 
     function reload(): void {
-        fileView.path = ""
-        fileView.path = "/tmp/caelestia-keybinds.json"
-        root.loadText(fileView.text())
-    }
-
-    function loadText(text: string): void {
-        try {
-            const data = JSON.parse(text)
-            entries.model = data
-        } catch(e) {}
+        if (proc.running) return
+        root.generation++
+        proc.running = true
     }
 
     list: entries.instances
@@ -42,47 +38,30 @@ Searcher {
         Entry {}
     }
 
-    property int generation: 0
-
     Process {
         id: proc
         command: [`${Paths.home}/.local/bin/caelestia-keybinds-json`, "--out", "/tmp/caelestia-keybinds.json", String(root.generation)]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    // Skip identical data; rebuild the whole list on real
+                    // changes so instances stay in the file's order (Variants
+                    // would otherwise move changed binds to the end).
+                    if (text === root._lastData) return
+                    const data = JSON.parse(text)
+                    entries.model = []
+                    entries.model = data
+                    root._lastData = text
+                } catch(e) {}
+            }
+        }
     }
 
     Timer {
         id: regenerateTimer
         interval: 200
         repeat: false
-        onTriggered: {
-            root.generation++
-            proc.running = true
-        }
-    }
-
-    Timer {
-        id: reloadTimer
-        interval: 500
-        repeat: false
         onTriggered: root.reload()
-    }
-
-    Connections {
-        target: proc
-        function onExited() {
-            reloadTimer.start()
-        }
-    }
-
-    FileView {
-        id: fileView
-        path: "/tmp/caelestia-keybinds.json"
-        preload: true
-        blockLoading: true
-
-        Component.onCompleted: {
-            root.reload()
-            regenerateTimer.start()
-        }
     }
 
     FileView {
@@ -100,6 +79,8 @@ Searcher {
 
         onFileChanged: regenerateTimer.restart()
     }
+
+    Component.onCompleted: root.reload()
 
     component Entry: QtObject {
         required property var modelData

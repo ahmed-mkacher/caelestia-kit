@@ -196,6 +196,7 @@ def dispatch_desc(dispatch, variables):
             "clearNotifs": "Clear notifications",
             "launcherClipboard": "Clipboard history",
             "launcherEmoji": "Emoji picker",
+            "launcherKeybinds": "Keybinds viewer",
             "mediaToggle": "Play / pause",
             "mediaNext": "Next track",
             "mediaPrev": "Previous track",
