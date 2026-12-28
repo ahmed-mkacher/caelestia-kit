@@ -179,6 +179,14 @@ step_slurp_patch() {
 	success "Patched slurp + screenshot helper installed"
 }
 
+# ── 7. Relink shell config symlinks (always) ──
+step_relink() {
+	CURRENT_STEP="relink"
+	header "Relinking shell config"
+	vrun bash "$KIT_DIR/scripts/relink-shell.sh"
+	success "Shell config relinked"
+}
+
 # ── 5. Reload shell ──
 step_reload() {
 	CURRENT_STEP="reload"
@@ -227,8 +235,8 @@ uninstall_launcher_extras() {
 		"$SHELL_DEST/modules/launcher/services/Clipboard.qml"
 		"$SHELL_DEST/modules/launcher/services/Emoji.qml"
 		"$SHELL_DEST/modules/launcher/services/Keybinds.qml"
+		"$SHELL_DEST/modules/launcher/services/LauncherSearch.qml"
 		"$SHELL_DEST/modules/launcher/AppList.qml"
-		"$SHELL_DEST/services/Wallpapers.qml"
 	)
 	for f in "${qml_files[@]}"; do
 		[ -f "$f" ] && vrun sudo rm -f "$f"
@@ -244,6 +252,7 @@ uninstall_launcher_extras() {
 		"modules/launcher/services/Clipboard.qml"
 		"modules/launcher/services/Emoji.qml"
 		"modules/launcher/services/Keybinds.qml"
+		"modules/launcher/services/LauncherSearch.qml"
 		"modules/nexus/navpane/SearchBar.qml"
 		"components/controls/CustomSpinBox.qml"
 		"components/controls/M3TextField.qml"
@@ -260,8 +269,7 @@ uninstall_launcher_extras() {
 	done
 
 	# Remove any real files caelestia may have cached locally
-	for f in "$USER_QUICKSHELL/modules/launcher/AppList.qml" \
-	         "$USER_QUICKSHELL/services/Wallpapers.qml"; do
+	for f in "$USER_QUICKSHELL/modules/launcher/AppList.qml"; do
 		[ -f "$f" ] && vrun rm -f "$f"
 	done
 
@@ -329,7 +337,6 @@ restore_caelestia_stock() {
 			local dest=""
 			case "$name" in
 				AppList.qml) dest="$SHELL_DEST/modules/launcher/AppList.qml" ;;
-				Wallpapers.qml) dest="$SHELL_DEST/services/Wallpapers.qml" ;;
 			esac
 			if [ -n "$dest" ]; then
 				vrun sudo cp "$f" "$dest"
@@ -343,10 +350,10 @@ restore_caelestia_stock() {
 		success "Caelestia shell reinstalled"
 	fi
 
-	# Restore symlinks for AppList.qml and Wallpapers.qml so QML can find them
-	# as sibling types when loaded via other ~/.config/quickshell/ symlinks
+	# Restore symlinks for AppList.qml so QML can find it
+	# as a sibling type when loaded via other ~/.config/quickshell/ symlinks
 	mkdir -p "$USER_QUICKSHELL/modules/launcher" "$USER_QUICKSHELL/services"
-	for pair in "modules/launcher/AppList.qml" "services/Wallpapers.qml"; do
+	for pair in "modules/launcher/AppList.qml"; do
 		[ -e "$USER_QUICKSHELL/$pair" ] || ln -s "$SHELL_DEST/$pair" "$USER_QUICKSHELL/$pair"
 	done
 }
@@ -439,6 +446,9 @@ main() {
 	else
 		log "Skipping slurp patch (use --slurp to enable)"
 	fi
+
+	CURRENT_STEP="relink"
+	step_relink
 
 	if $DO_LAUNCHER || $DO_AW; then
 		if is_step_done "reload"; then

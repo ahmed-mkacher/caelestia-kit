@@ -95,6 +95,15 @@ Caelestia updates from `paru -Syu` can overwrite QML files in `/etc/xdg/quickshe
 cd ~/caelestia-kit && ./install.sh
 ```
 
+`~/.config/quickshell/caelestia` is a per-file symlink farm into `/etc/xdg/quickshell/caelestia`. A package upgrade that **adds** a new file to `/etc/xdg/quickshell/caelestia` does not create the matching symlink in the farm, so the shell can fail to load after `paru -Syu` (missing type errors). If that happens, repair the farm without sudo:
+
+```bash
+~/caelestia-kit/scripts/relink-shell.sh          # repair missing/dangling symlinks
+~/caelestia-kit/scripts/relink-shell.sh --dry-run  # preview only
+```
+
+`./install.sh` runs the relink step automatically on every invocation, so a normal re-run is enough. The helper only creates missing symlinks and removes dangling ones — real local overrides are never overwritten.
+
 ---
 
 ## Credits

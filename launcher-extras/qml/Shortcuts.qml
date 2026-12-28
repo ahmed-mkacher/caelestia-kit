@@ -6,6 +6,7 @@ import Caelestia.Config
 import qs.components.misc
 import qs.services
 import qs.modules.nexus
+import qs.modules.launcher.services
 
 Scope {
     id: root
@@ -86,24 +87,30 @@ Scope {
     function openLauncherWith(action) {
         if (root.hasFullscreen)
             return;
-        Wallpapers.launcherSearchAction = `${GlobalConfig.launcher.actionPrefix}${action} `;
+        LauncherSearch.action = `${GlobalConfig.launcher.actionPrefix}${action} `;
         const screenState = ShellState.forActive();
         screenState.launcher = true;
     }
 
+    // qmllint disable unresolved-type
     CustomShortcut {
+        // qmllint enable unresolved-type
         name: "launcherClipboard"
         description: "Open launcher with clipboard"
         onPressed: root.openLauncherWith("clipboard")
     }
 
+    // qmllint disable unresolved-type
     CustomShortcut {
+        // qmllint enable unresolved-type
         name: "launcherEmoji"
         description: "Open launcher with emoji picker"
         onPressed: root.openLauncherWith("emoji")
     }
 
+    // qmllint disable unresolved-type
     CustomShortcut {
+        // qmllint enable unresolved-type
         name: "launcherKeybinds"
         description: "Open launcher with keybinds viewer"
         onPressed: root.openLauncherWith("keybinds")
